@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Painel · Ana Andrade</title>
+<style>:root{--bg:#fff7f8;--c:#fff;--r:#f7c9d4;--o:#a9792a;--t:#4a3a2c;--l:#f0d9de}@media(prefers-color-scheme:dark){:root{--bg:#241a1d;--c:#2f2327;--r:#f2b5c4;--o:#e0b76a;--t:#f5e9e4;--l:#4a363c}}
+body{margin:0;background:var(--bg);color:var(--t);font:15px system-ui,sans-serif}main{max-width:640px;margin:auto;padding:18px}h1{font:600 28px Georgia,serif;color:var(--o)}
+.c{background:var(--c);border:1px solid var(--l);border-radius:14px;padding:12px 14px;margin:8px 0}.x{text-decoration:line-through;opacity:.5}
+input,select,button{font:inherit;padding:10px;border-radius:10px;border:1px solid var(--l);background:var(--c);color:var(--t)}button{background:var(--r);border:0;cursor:pointer;font-weight:600;color:#4a3a2c}.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}a{color:var(--o)}</style></head><body><main>
+<h1>Painel da Ana</h1><div id="lg" hidden><div class="row"><input id="pw" type="password" placeholder="Senha" autocomplete="current-password"><button id="in">Entrar</button></div><div id="le" style="color:#c0394f"></div></div>
+<div id="ap" hidden><div class="row"><select id="rg"><option value="day">Dia</option><option value="week">Semana</option><option value="month" selected>Mês</option></select><input id="dt" type="date"><button id="out">Sair</button></div>
+<div class="c"><b>Bloquear horário</b><div class="row"><input id="bd" type="date"><select id="bh"></select><button id="bb">Bloquear</button></div></div>
+<h3>Bloqueios</h3><div id="bl"></div><h3>Agendamentos (inclui histórico)</h3><div id="ls"></div></div>
+<script>
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+async function api(p,m,b){const r=await fetch(p,{method:m||'GET',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});if(r.status===401&&!p.includes('login')){show(false);throw 0}return r}
+function show(on){$('#lg').hidden=on;$('#ap').hidden=!on}
+function range(){const[y,m,d]=($('#dt').value||iso(new Date())).split('-').map(Number),r=$('#rg').value;if(r==='day')return[iso(new Date(y,m-1,d)),iso(new Date(y,m-1,d))];if(r==='week')return[iso(new Date(y,m-1,d)),iso(new Date(y,m-1,d+6))];return[iso(new Date(y,m-1,1)),iso(new Date(y,m,0))]}
+async function load(){const[f,t]=range();const r=await api(`/api/admin/bookings?from=${f}&to=${t}`);show(true);const j=await r.json();
+ if(!$('#bh').options.length){$('#bh').append(new Option('Dia inteiro','all'));for(let h=j.open;h<j.close;h++)$('#bh').append(new Option(pad(h)+':00',h))}
+ $('#bl').replaceChildren(...j.blocks.map(b=>{const c=el('div','c',b.date.split('-').reverse().join('/')+' · '+(b.hour===null?'dia inteiro':pad(b.hour)+':00')+'  ');const x=el('button',null,'Remover');x.onclick=async()=>{await api('/api/admin/blocks/'+b.id,'DELETE');load()};c.append(x);return c}));
+ $('#ls').replaceChildren(...(j.bookings.length?j.bookings.map(b=>{const c=el('div','c'+(b.status==='cancelled'?' x':''));c.append(el('b',null,b.date.split('-').reverse().join('/')+' · '+pad(b.hour)+':00 · '+b.name),el('br'),el('span',null,b.service+' · R$ '+b.price+' · '+b.email+' · '));const a=el('a',null,b.phone);a.href='https://wa.me/55'+b.phone.replace(/\D/g,'');c.append(a);if(b.status==='pending'){c.append(el('br'),el('b',null,'Aguardando confirmação '));const k=el('button',null,'Confirmar');k.onclick=async()=>{await api(`/api/admin/bookings/${b.id}/confirm`,'POST');load()};c.append(k,' ')}if(b.status==='confirmed'||b.status==='pending'){c.append(el('br'));const x=el('button',null,'Cancelar');x.onclick=async()=>{if(confirm('Cancelar este agendamento?')){await api(`/api/admin/bookings/${b.id}/cancel`,'POST');load()}};c.append(x)}return c}):[el('p',null,'Nenhum agendamento no período.')]))}
+$('#in').onclick=async()=>{const r=await api('/api/admin/login','POST',{password:$('#pw').value});if(r.ok){$('#pw').value='';load()}else $('#le').textContent=(await r.json()).error};
+$('#out').onclick=async()=>{await api('/api/admin/logout','POST');show(false)};$('#rg').onchange=$('#dt').onchange=load;
+$('#bb').onclick=async()=>{const h=$('#bh').value;if(!$('#bd').value)return;await api('/api/admin/blocks','POST',{date:$('#bd').value,hour:h==='all'?null:+h});load()};
+$('#dt').value=iso(new Date());load().catch(()=>show(false));
+</script></main></body></html>
